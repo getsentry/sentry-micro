@@ -18,8 +18,8 @@
 # functions, files and line numbers. Skip it and the addresses stay hex forever — the
 # firmware still reports crashes, they are just not readable.
 #
-# Requires: platformio, and sentry-cli for the upload step
-# (`brew install getsentry/tools/sentry-cli` or https://docs.sentry.io/cli/).
+# Requires: platformio, and the Sentry CLI (`sentry`) for the upload step
+# (`curl -fsSL https://cli.sentry.dev/install | bash`, or `brew install getsentry/tools/sentry`).
 
 set -euo pipefail
 
@@ -135,7 +135,7 @@ repo, never committed — containing shell exports:
   export SENTRY_MICRO_DSN='https://<key>@o<org>.ingest.<region>.sentry.io/<project>'
   export SENTRY_MICRO_WIFI_SSID='...'
   export SENTRY_MICRO_WIFI_PASSWORD='...'
-  export SENTRY_AUTH_TOKEN='...'          # or skip this and run 'sentry-cli login' instead
+  export SENTRY_AUTH_TOKEN='...'          # or skip this and run 'sentry auth login' instead
 EOF
     exit 1
 fi
@@ -147,15 +147,18 @@ if [ "$UPLOAD_FIRMWARE" -eq 1 ] \
     echo "warning: SENTRY_MICRO_WIFI_SSID/PASSWORD not set — firmware falls back to the" >&2
     echo "         placeholder credentials in main.cpp and the serial relay transport." >&2
 fi
-if [ "$DO_UPLOAD" -eq 1 ] && ! command -v sentry-cli >/dev/null 2>&1; then
-    echo "error: sentry-cli not found — install it, or pass --no-upload." >&2
-    echo "       brew install getsentry/tools/sentry-cli" >&2
+if [ "$DO_UPLOAD" -eq 1 ] && ! command -v sentry >/dev/null 2>&1; then
+    echo "error: the Sentry CLI (sentry) was not found — install it, or pass --no-upload." >&2
+    echo "       curl -fsSL https://cli.sentry.dev/install | bash" >&2
     exit 1
 fi
-if [ "$DO_UPLOAD" -eq 1 ] && [ -z "${SENTRY_AUTH_TOKEN:-}" ] && [ ! -f "$HOME/.sentryclirc" ]; then
+# `sentry auth token` reads SENTRY_AUTH_TOKEN, .sentryclirc and a `sentry auth login` session
+# without a network call, and exits non-zero when none of them holds a token. Its stdout is
+# the token itself, which has no business in a build log.
+if [ "$DO_UPLOAD" -eq 1 ] && ! sentry auth token >/dev/null; then
     echo "error: no Sentry credentials." >&2
     echo "       export SENTRY_AUTH_TOKEN=... (Settings -> Auth Tokens)," >&2
-    echo "       or run 'sentry-cli login', or pass --no-upload." >&2
+    echo "       or run 'sentry auth login', or pass --no-upload." >&2
     exit 1
 fi
 
@@ -306,7 +309,7 @@ python3 "${REPO_ROOT}/scripts/check_debug_file.py" "$ELF" --expect-debug-id "$DE
 
 if [ "$DO_UPLOAD" -eq 1 ]; then
     # Derive the project from the DSN rather than making the user configure it twice; the
-    # DSN already carries it, and sentry-cli accepts numeric ids as well as slugs.
+    # DSN already carries it, and Sentry accepts numeric ids as well as slugs.
     #
     # The org is deliberately NOT derived. An organization auth token embeds its own org and
     # overrides anything passed on the command line — sentry-cli warns and ignores it — so
@@ -342,53 +345,57 @@ PYEOF
     # just its number. Harmless for a private project; --no-sources turns it off, which is
     # what you want if the repository is public but the firmware source is not.
     #
-    # --id + --require-all turns "nothing matched, uploaded 0 files" — which sentry-cli
+    # --id + --require-all turns "nothing matched, uploaded 0 files" — which the CLI
     # otherwise reports as success — into an error. --wait makes the *server's* verdict
     # visible: without it the command returns as soon as the bytes are accepted, and a
     # file the server later rejects looks exactly like one it processed happily.
-    UPLOAD_ARGS=""
+    #
+    # --no-wait is passed explicitly because sentry 4.x waits by default when it detects CI.
+    UPLOAD_ARGS="--no-wait"
     [ "$WAIT_FOR_PROCESSING" -eq 1 ] && UPLOAD_ARGS="--wait"
     [ "$INCLUDE_SOURCES" -eq 1 ] && UPLOAD_ARGS="$UPLOAD_ARGS --include-sources"
     # shellcheck disable=SC2086 # ORG_ARGS/UPLOAD_ARGS are word-split on purpose: empty means "omit".
-    sentry-cli debug-files upload $UPLOAD_ARGS \
+    sentry debug-files upload $UPLOAD_ARGS \
         --id "$DEBUG_ID" --require-all \
         $ORG_ARGS --project "$SENTRY_PROJECT" "$ELF"
 
     echo
     echo "→ registering the release"
-    # Lets Sentry associate events with this build even before any crash arrives. None of
-    # this is fatal — the debug files are what symbolication actually needs, and a release
-    # that failed to register still produces readable backtraces.
+    # Lets Sentry associate events with this build even before any crash arrives. The debug
+    # files are already uploaded at this point, but a release that failed to register or
+    # finalize is still a broken release, so those failures stop the script.
     # shellcheck disable=SC2086
-    if ! sentry-cli releases new $ORG_ARGS --project "$SENTRY_PROJECT" "$RELEASE" >/dev/null 2>&1
-    then
-        echo "  (could not register the release; debug files are uploaded)"
-    else
-        if [ "$SET_COMMITS" -eq 1 ]; then
-            # Which commits went into this build. Without it an issue tells you *that* the
-            # firmware broke but not *what changed* — and on a device, "what changed" is
-            # usually the whole question, because you cannot reproduce it at a breakpoint.
-            #
-            # Run from the firmware's own repository rather than this one. When the GitHub
-            # Action drives this script, $REPO_ROOT is the checked-out sentry-micro and the
-            # commits that matter are the adopter's, not ours.
-            #
-            # --auto prefers a repository configured in Sentry's integrations, which is
-            # what unlocks suspect commits and links back to GitHub, and falls back to the
-            # local git tree when there is none — where you still get the commit list, just
-            # under a repo named after the git remote. --ignore-missing keeps this working
-            # when the previous release's commit is absent from the clone, which a shallow
-            # CI checkout guarantees.
-            # shellcheck disable=SC2086
-            ( cd "$PROJECT_PATH" && sentry-cli releases set-commits --auto --ignore-missing \
-                $ORG_ARGS --project "$SENTRY_PROJECT" "$RELEASE" ) \
-                || echo "  (no commits associated; is $PROJECT_PATH inside a git repository?)"
-        fi
-        # Without this the release has no ship date, so "regressed in" and the release
-        # comparison views have nothing to sort by.
+    if ! sentry release create $ORG_ARGS --project "$SENTRY_PROJECT" "$RELEASE"; then
+        echo "error: could not create release ${RELEASE} (debug files are uploaded)" >&2
+        exit 1
+    fi
+    if [ "$SET_COMMITS" -eq 1 ]; then
+        # Which commits went into this build. Without it an issue tells you *that* the
+        # firmware broke but not *what changed* — and on a device, "what changed" is
+        # usually the whole question, because you cannot reproduce it at a breakpoint.
+        #
+        # Run from the firmware's own repository rather than this one. When the GitHub
+        # Action drives this script, $REPO_ROOT is the checked-out sentry-micro and the
+        # commits that matter are the adopter's, not ours.
+        #
+        # No mode flag on purpose: it tries a repository configured in Sentry's
+        # integrations, which is what unlocks suspect commits and links back to GitHub,
+        # and falls back to the local git tree when there is none. The fallback starts
+        # from the previous release's commit, or reads the last 20 commits when that
+        # commit is not in the clone.
+        #
+        # A warning rather than an error: every variant of a build matrix sets commits on
+        # the same release, and Sentry can answer a request that races another with 409.
         # shellcheck disable=SC2086
-        sentry-cli releases finalize $ORG_ARGS --project "$SENTRY_PROJECT" "$RELEASE" \
-            >/dev/null 2>&1 || echo "  (could not finalize the release)"
+        ( cd "$PROJECT_PATH" && sentry release set-commits $ORG_ARGS "$RELEASE" ) \
+            || echo "warning: no commits associated with ${RELEASE}; see the error above." >&2
+    fi
+    # Without this the release has no ship date, so "regressed in" and the release
+    # comparison views have nothing to sort by.
+    # shellcheck disable=SC2086
+    if ! sentry release finalize $ORG_ARGS "$RELEASE"; then
+        echo "error: could not finalize release ${RELEASE}" >&2
+        exit 1
     fi
 fi
 

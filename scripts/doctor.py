@@ -33,6 +33,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Optional
 
 OK, BAD, UNKNOWN = "  ok  ", " FAIL ", "  ??  "
 
@@ -68,15 +69,23 @@ def report(status, title, detail=""):
             print(f"         {line}")
 
 
-def debug_id_of(elf, stamp_script):
+def debug_id_of(elf: Path, stamp_script: object) -> Optional[str]:
     """Ask the stamping script, so this and the upload cannot disagree about the id."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from check_debug_file import parse_report  # noqa: E402
     try:
-        out = subprocess.run(["sentry-cli", "debug-files", "check", "--json", str(elf)],
-                             capture_output=True, text=True, check=True)
-        variants = json.loads(out.stdout).get("variants") or []
-        return variants[0].get("debug_id") if variants else None
-    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError, IndexError):
+        out = subprocess.run(["sentry", "debug-files", "check", "--json", str(elf)],
+                             capture_output=True, text=True, check=False)
+    except OSError:
         return None
+    report = parse_report(out.stdout)
+    if report is None:
+        return None
+    usable, objects = report
+    if not usable or not objects:
+        return None
+    debug_id = objects[0].get("debugId")
+    return debug_id if isinstance(debug_id, str) else None
 
 
 def build_prefixes(elf, readelf):

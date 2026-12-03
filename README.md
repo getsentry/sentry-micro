@@ -439,7 +439,7 @@ against a plain array.
 ## Symbolication: making backtraces readable
 
 Sentry never sees your code. It matches an event to an uploaded ELF by `debug_id`, derived
-from the firmware's GNU build-id — **not** by release. `sentry-cli debug-files upload` takes
+from the firmware's GNU build-id — **not** by release. `sentry debug-files upload` takes
 no release argument, so a release can be renamed, or left unset entirely, without breaking a
 single stack trace. (JavaScript source maps *are* release-scoped, which is where the
 assumption usually comes from.) The release matters for grouping, release health and suspect
@@ -452,13 +452,14 @@ scripts/release.sh -e esp32dev -r 'my-firmware@1.2.3'
 ```
 
 which picks a build-id, compiles it in, stamps it into the ELF, and uploads the ELF to
-Sentry with `sentry-cli`. After that, addresses in an event resolve to functions and lines.
+Sentry with the Sentry CLI (`sentry`). After that, addresses in an event resolve to functions
+and lines.
 
 The only credential it needs is a token — org and project are read out of the DSN, since
-both are already in it and `sentry-cli` accepts numeric ids:
+both are already in it and Sentry accepts numeric ids:
 
 ```bash
-brew install getsentry/tools/sentry-cli          # once
+curl -fsSL https://cli.sentry.dev/install | bash  # once, or brew install getsentry/tools/sentry
 export SENTRY_AUTH_TOKEN='sntrys_...'            # Sentry -> Settings -> Auth Tokens
 export SENTRY_MICRO_DSN='https://...'
 scripts/release.sh -e esp32dev
@@ -482,7 +483,7 @@ the release rather than attaching a commit range it knows is wrong. `fetch-depth
 the round trip; `--no-commits` / `set-commits: false` ships without them deliberately.
 
 An **organization auth token** (scope `org:ci`) is the right kind and is what CI should use;
-it embeds its own org, which is why the script does not pass one. `sentry-cli login` works
+it embeds its own org, which is why the script does not pass one. `sentry auth login` works
 too for a browser flow. Pass `--no-upload` to build and stamp without talking to Sentry.
 
 Verified against a real project — `sentry-cli debug-files check` reports the uploaded ELF as
@@ -645,7 +646,7 @@ Three checks in there exist because the corresponding mistake is otherwise silen
 
 | Check | What it catches |
 | --- | --- |
-| `sentry-cli debug-files check` on the stamped ELF | `objcopy` exits 0 whether or not the note landed. An unstamped ELF uploads happily and resolves nothing. |
+| `sentry debug-files check` on the stamped ELF | `objcopy` exits 0 whether or not the note landed. An unstamped ELF uploads happily and resolves nothing. |
 | `--id <debug_id> --require-all` on upload | "matched 0 files" is a successful exit code otherwise. |
 | `--wait` | Without it the upload returns when the bytes are accepted, not when the server accepts the *file*. |
 
