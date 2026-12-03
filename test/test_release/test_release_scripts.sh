@@ -103,7 +103,7 @@ expect 1 "refuses to report a release that built nothing" \
 
 echo
 echo "check_debug_file.py"
-if command -v sentry-cli >/dev/null 2>&1; then
+if command -v sentry >/dev/null 2>&1; then
     # An ELF that was never stamped is the common case: objcopy exited 0, the upload would
     # succeed, and every frame would render <unknown>.
     ELF="$(find examples -name firmware.elf 2>/dev/null | head -1)"
@@ -154,11 +154,25 @@ print(debug_id_for('${ID}'))")"
     expect 1 "rejects a missing file" \
         python3 "${SCRIPTS}/check_debug_file.py" "${WORK}/nope.elf"
 else
-    echo "  skip  sentry-cli not installed"
+    echo "  skip  the Sentry CLI (sentry) is not installed"
 fi
-expect 0 "treats a missing sentry-cli as optional when asked to" \
+expect 0 "treats a missing Sentry CLI as optional when asked to" \
     python3 "${SCRIPTS}/check_debug_file.py" "${WORK}/platformio.ini" \
-        --sentry-cli definitely-not-installed --optional
+        --sentry definitely-not-installed --optional
+
+echo
+echo "install_sentry_cli.py"
+# A sentry-cli v3 pin cannot run the v4 commands the scripts use. It is refused with that
+# reason, before anything is downloaded, rather than with the installer's "unknown version".
+expect 1 "refuses a sentry-cli v3 version" \
+    env INPUT_VERSION=3.8.2 python3 "${SCRIPTS}/install_sentry_cli.py"
+mkdir -p "${WORK}/bin"
+printf '#!/bin/sh\necho 4.0.0\n' > "${WORK}/bin/sentry"
+chmod +x "${WORK}/bin/sentry"
+# No RUNNER_TEMP or GITHUB_PATH: reaching the installer would fail on them.
+expect 0 "keeps a sentry that is already on PATH" \
+    env -u RUNNER_TEMP -u GITHUB_PATH PATH="${WORK}/bin:${PATH}" INPUT_VERSION=latest \
+        python3 "${SCRIPTS}/install_sentry_cli.py"
 
 echo
 echo "${PASSED} passed, ${FAILED} failed"

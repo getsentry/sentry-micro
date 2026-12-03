@@ -90,11 +90,15 @@ inputs:
     description: >-
       Wait for Sentry to finish processing each upload. On by default: without it the
       command returns as soon as the bytes are accepted, and a file the server later
-      rejects is indistinguishable from one it processed.
+      rejects is indistinguishable from one it processed. Setting it to false has no
+      effect with `sentry` 4.x, which always waits when it runs in CI.
     required: false
     default: "true"
   sentry-cli-version:
-    description: sentry-cli version to install, or "latest".
+    description: >-
+      Version of the Sentry CLI (`sentry`) to install: "latest", "nightly", or a release
+      such as 4.0.0. Ignored when `sentry` is already on PATH. sentry-cli 1.x to 3.x
+      versions fail the run, because the scripts call `sentry` and its v4 commands.
     required: false
     default: "latest"
 
@@ -157,24 +161,15 @@ runs:
           pip install --upgrade platformio
         fi
 
-    # Installed even when not uploading: `sentry-cli debug-files check` is what proves the
+    # Installed even when not uploading: `sentry debug-files check` is what proves the
     # build-id note actually landed, needs no credentials, and is the only step that can
     # tell a stamped ELF from an unstamped one.
-    - name: Install sentry-cli
+    - name: Install the Sentry CLI
       shell: bash
       env:
         INPUT_VERSION: ${{ inputs.sentry-cli-version }}
-      run: |
-        set -euo pipefail
-        if command -v sentry-cli >/dev/null 2>&1; then
-          echo "already installed: $(sentry-cli --version)"
-        else
-          # The installer treats SENTRY_CLI_VERSION as a literal version and would go
-          # looking for a release called "latest"; leaving it unset is how you ask for one.
-          [ "$INPUT_VERSION" = "latest" ] || export SENTRY_CLI_VERSION="$INPUT_VERSION"
-          curl -sL https://sentry.io/get-cli/ | INSTALL_DIR="${RUNNER_TEMP}/sentry-cli" bash
-          echo "${RUNNER_TEMP}/sentry-cli" >> "$GITHUB_PATH"
-        fi
+        SENTRY_MICRO_ROOT: ${{ steps.resolve.outputs.sentry-micro }}
+      run: python3 "${SENTRY_MICRO_ROOT}/scripts/install_sentry_cli.py"
 
     - name: Build, stamp and upload
       id: build
