@@ -414,8 +414,8 @@
 - The release chain runs the Sentry CLI (`sentry`) instead of `sentry-cli`, so it keeps
   working once 4.0.0 ships under the `sentry-cli` names, none of which installs a
   `sentry-cli` binary. The `upload-debug-files` action installs it from `cli.sentry.dev`,
-  and its `sentry-cli-version` input now names a `sentry` version and refuses a 1.x to 3.x
-  pin. `release.sh` uses `release create`/`set-commits`/`finalize` and stops on a release it
+  and its `sentry-cli-version` input now names a `sentry` version, so a 1.x to 3.x pin fails
+  the install. `release.sh` uses `release create`/`set-commits`/`finalize` and stops on a release it
   could not create or finalize instead of printing a note. `check_debug_file.py` and
   `doctor.py` read the v4 `debug-files check --json` report. With `sentry` 4.x, `wait: false`
   and `--no-wait` no longer skip the wait in CI.

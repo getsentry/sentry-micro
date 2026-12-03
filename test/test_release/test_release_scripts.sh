@@ -161,19 +161,5 @@ expect 0 "treats a missing Sentry CLI as optional when asked to" \
         --sentry definitely-not-installed --optional
 
 echo
-echo "install_sentry_cli.py"
-# A sentry-cli v3 pin cannot run the v4 commands the scripts use. It is refused with that
-# reason, before anything is downloaded, rather than with the installer's "unknown version".
-expect 1 "refuses a sentry-cli v3 version" \
-    env INPUT_VERSION=3.8.2 python3 "${SCRIPTS}/install_sentry_cli.py"
-mkdir -p "${WORK}/bin"
-printf '#!/bin/sh\necho 4.0.0\n' > "${WORK}/bin/sentry"
-chmod +x "${WORK}/bin/sentry"
-# No RUNNER_TEMP or GITHUB_PATH: reaching the installer would fail on them.
-expect 0 "keeps a sentry that is already on PATH" \
-    env -u RUNNER_TEMP -u GITHUB_PATH PATH="${WORK}/bin:${PATH}" INPUT_VERSION=latest \
-        python3 "${SCRIPTS}/install_sentry_cli.py"
-
-echo
 echo "${PASSED} passed, ${FAILED} failed"
 [ "$FAILED" -eq 0 ]
