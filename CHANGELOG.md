@@ -417,5 +417,4 @@
   and its `sentry-cli-version` input now names a `sentry` version, so a 1.x to 3.x pin fails
   the install. `release.sh` uses `release create`/`set-commits`/`finalize` and stops on a release it
   could not create or finalize instead of printing a note. `check_debug_file.py` and
-  `doctor.py` read the v4 `debug-files check --json` report. With `sentry` 4.x, `wait: false`
-  and `--no-wait` no longer skip the wait in CI.
+  `doctor.py` read the v4 `debug-files check --json` report.

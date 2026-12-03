@@ -58,8 +58,7 @@ Options:
                          left entirely to PlatformIO (set PLATFORMIO_UPLOAD_PORT, or
                          upload_port in platformio.ini, if it cannot find one on its own)
       --no-wait          return as soon as the upload is accepted, without waiting
-                         for Sentry to finish processing it (sentry 4.x still waits
-                         when it runs in CI)
+                         for Sentry to finish processing it
       --no-sources       upload debug info only, without embedding the source text
       --no-commits       do not tell Sentry which commits went into this build
       --json-summary F   write {env, release, code_id, debug_id, ...} to F
@@ -351,9 +350,8 @@ PYEOF
     # visible: without it the command returns as soon as the bytes are accepted, and a
     # file the server later rejects looks exactly like one it processed happily.
     #
-    # --no-wait is never passed, because sentry 0.x does not know it. So --no-wait here only
-    # omits --wait, and sentry 4.x still waits when it detects CI.
-    UPLOAD_ARGS=""
+    # --no-wait is passed explicitly because sentry 4.x waits by default when it detects CI.
+    UPLOAD_ARGS="--no-wait"
     [ "$WAIT_FOR_PROCESSING" -eq 1 ] && UPLOAD_ARGS="--wait"
     [ "$INCLUDE_SOURCES" -eq 1 ] && UPLOAD_ARGS="$UPLOAD_ARGS --include-sources"
     # shellcheck disable=SC2086 # ORG_ARGS/UPLOAD_ARGS are word-split on purpose: empty means "omit".

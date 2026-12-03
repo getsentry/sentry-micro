@@ -90,8 +90,7 @@ inputs:
     description: >-
       Wait for Sentry to finish processing each upload. On by default: without it the
       command returns as soon as the bytes are accepted, and a file the server later
-      rejects is indistinguishable from one it processed. Setting it to false has no
-      effect with `sentry` 4.x, which always waits when it runs in CI.
+      rejects is indistinguishable from one it processed.
     required: false
     default: "true"
   sentry-cli-version:
