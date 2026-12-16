@@ -24,3 +24,7 @@ scratchpad/
 
 # Python bytecode from the release scripts (test/test_release imports one of them).
 __pycache__/
+
+# Emulator tests: the esp32sim checkout and build (test/emu/setup-esp32sim.sh), and run output.
+test/emu/.esp32sim/
+test/emu/out/
