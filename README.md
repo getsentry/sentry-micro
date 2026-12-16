@@ -99,6 +99,7 @@ src/                        the library
     sentry_transport_serial.*   relay through a USB host
     sentry_transport_auto.hpp   picks a route per delivery attempt, from a list of others
 test/                       host unit tests (Unity), run with `pio test`
+test/emu/                   the example booted in an ESP32 emulator: crash, reboot, report
 examples/
   wifi_basic/               a real sketch you can flash — WiFi + SDK init
   wled_browser_relay/       WLED usermod — crash reports relayed through WLED's own web UI
@@ -1066,6 +1067,17 @@ cd examples/wifi_basic && pio run      # compile-check against every ESP32 varia
 
 Building the example on all four variants is the portability gate — a change that breaks
 RISC-V or single-core builds fails there rather than on someone's bench.
+
+The host tests stop at the chip boundary. [`test/emu/`](test/emu/README.md) crosses it: it
+builds the example through `scripts/release.sh`, boots it in the
+[esp32sim](https://github.com/mikroverk/esp32sim) emulator, lets it crash, and checks that the
+next boot's event reaches a fake ingest over the emulator's Wi-Fi and symbolicates against the
+stamped ELF:
+
+```bash
+test/emu/setup-esp32sim.sh             # once: needs cargo (https://rustup.rs)
+test/emu/run.py
+```
 
 **Formatting runs in CI (`clang-format`, pinned to 22.1.8) and fails the build if a file
 isn't formatted.** Catch it before pushing instead of after:

@@ -411,3 +411,9 @@
   shared or default attributes across a container, precisely because one container may mix
   metrics from different traces. Recorded so the next person to notice those bytes does not
   have to re-investigate.
+- Firmware tests in an ESP32 emulator (`test/emu/`, and a CI job). The `wifi_basic` example,
+  built through `scripts/release.sh` as a release is, boots in
+  [esp32sim](https://github.com/mikroverk/esp32sim), panics, and on the next boot sends its
+  crash over the emulator's Wi-Fi to a fake ingest. The test checks that event against the
+  stamped ELF: debug id, code id, image address, and frames that resolve to the deliberate
+  null store. Until now this path was only verified by hand on a board.

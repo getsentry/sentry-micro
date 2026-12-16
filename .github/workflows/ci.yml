@@ -90,6 +90,57 @@ jobs:
         working-directory: examples/wifi_basic
         run: pio run -e ${{ matrix.env }}
 
+  emulator:
+    name: Firmware in emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # The emulator at its pinned commit, built once and reused until setup-esp32sim.sh
+      # (which holds the pin) changes.
+      - name: Cache esp32sim
+        uses: actions/cache@v6
+        with:
+          path: |
+            test/emu/.esp32sim
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: esp32sim-${{ runner.os }}-${{ hashFiles('test/emu/setup-esp32sim.sh') }}
+
+      - name: Build esp32sim
+        run: test/emu/setup-esp32sim.sh
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.platformio/.cache
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: pio-emu-${{ hashFiles('test/emu/platformio.ini') }}
+          restore-keys: pio-emu-
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      # Builds the example through scripts/release.sh, boots it in esp32sim, lets it crash,
+      # and checks the event the next boot sends against the stamped ELF.
+      - name: Run emulator tests
+        run: test/emu/run.py
+
+      - name: Upload emulator logs
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: emulator-logs
+          path: test/emu/out/
+          retention-days: 14
+
   release-action:
     name: Release action (build only)
     runs-on: ubuntu-latest
