@@ -98,7 +98,7 @@ examples/wled_browser_relay/
 - An ESP32 board with at least 4MB of flash.
 - WLED, cloned separately.
 - A Sentry DSN for a test project.
-- `sentry-cli` for the symbolication step (`brew install getsentry/tools/sentry-cli`).
+- The Sentry CLI (`sentry`) for the symbolication step (`brew install getsentry/tools/sentry`).
 
 ## Setup
 
@@ -152,8 +152,8 @@ examples/wled_browser_relay/
    describes the *old* binary, and Sentry will confidently symbolicate against it. Bump the
    release on every flash you intend to read backtraces from.
 
-   If `sentry-cli` reports *"Project not found"*, check which organization your auth token
-   belongs to (`sentry-cli projects list`) before checking the project — an organization token
+   If `sentry` reports *"Project not found"*, check which organization your auth token
+   belongs to (`sentry project list`) before checking the project — an organization token
    silently overrides `--org`, so a token for the wrong org fails as a missing project.
 
 4. Join the device to your WiFi the normal WLED way (its `WLED-AP` captive portal), then open

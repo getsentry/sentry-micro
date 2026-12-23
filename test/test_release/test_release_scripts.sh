@@ -103,7 +103,7 @@ expect 1 "refuses to report a release that built nothing" \
 
 echo
 echo "check_debug_file.py"
-if command -v sentry-cli >/dev/null 2>&1; then
+if command -v sentry >/dev/null 2>&1; then
     # An ELF that was never stamped is the common case: objcopy exited 0, the upload would
     # succeed, and every frame would render <unknown>.
     ELF="$(find examples -name firmware.elf 2>/dev/null | head -1)"
@@ -154,11 +154,11 @@ print(debug_id_for('${ID}'))")"
     expect 1 "rejects a missing file" \
         python3 "${SCRIPTS}/check_debug_file.py" "${WORK}/nope.elf"
 else
-    echo "  skip  sentry-cli not installed"
+    echo "  skip  the Sentry CLI (sentry) is not installed"
 fi
-expect 0 "treats a missing sentry-cli as optional when asked to" \
+expect 0 "treats a missing Sentry CLI as optional when asked to" \
     python3 "${SCRIPTS}/check_debug_file.py" "${WORK}/platformio.ini" \
-        --sentry-cli definitely-not-installed --optional
+        --sentry definitely-not-installed --optional
 
 echo
 echo "${PASSED} passed, ${FAILED} failed"

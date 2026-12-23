@@ -94,7 +94,10 @@ inputs:
     required: false
     default: "true"
   sentry-cli-version:
-    description: sentry-cli version to install, or "latest".
+    description: >-
+      Version of the Sentry CLI (`sentry`) to install: "latest", "nightly", or a release
+      such as 4.0.0. Ignored when `sentry` is already on PATH. A sentry-cli 1.x to 3.x
+      version fails the install as unknown: the scripts call `sentry` and its v4 commands.
     required: false
     default: "latest"
 
@@ -157,23 +160,21 @@ runs:
           pip install --upgrade platformio
         fi
 
-    # Installed even when not uploading: `sentry-cli debug-files check` is what proves the
+    # Installed even when not uploading: `sentry debug-files check` is what proves the
     # build-id note actually landed, needs no credentials, and is the only step that can
     # tell a stamped ELF from an unstamped one.
-    - name: Install sentry-cli
+    - name: Install the Sentry CLI
       shell: bash
       env:
-        INPUT_VERSION: ${{ inputs.sentry-cli-version }}
+        # The installer takes an exact version or "nightly"; unset means the latest release.
+        SENTRY_VERSION: ${{ inputs.sentry-cli-version != 'latest' && inputs.sentry-cli-version || '' }}
       run: |
         set -euo pipefail
-        if command -v sentry-cli >/dev/null 2>&1; then
-          echo "already installed: $(sentry-cli --version)"
+        if command -v sentry >/dev/null 2>&1; then
+          echo "already installed: $(sentry --version)"
         else
-          # The installer treats SENTRY_CLI_VERSION as a literal version and would go
-          # looking for a release called "latest"; leaving it unset is how you ask for one.
-          [ "$INPUT_VERSION" = "latest" ] || export SENTRY_CLI_VERSION="$INPUT_VERSION"
-          curl -sL https://sentry.io/get-cli/ | INSTALL_DIR="${RUNNER_TEMP}/sentry-cli" bash
-          echo "${RUNNER_TEMP}/sentry-cli" >> "$GITHUB_PATH"
+          # In Actions the installer adds its directory to $GITHUB_PATH itself.
+          curl -fsSL https://cli.sentry.dev/install | bash -s -- --no-completions --no-agent-skills
         fi
 
     - name: Build, stamp and upload

@@ -19,7 +19,7 @@ reachable and every on-device delivery went through the serial relay instead.
 
 ```bash
 brew install platformio clang-format           # or pip install platformio
-brew install getsentry/tools/sentry-cli        # only for symbolication
+brew install getsentry/tools/sentry            # only for symbolication
 ```
 
 ## Zero to a first event
@@ -56,7 +56,7 @@ cat > ~/.config/sentry-micro/env <<'EOF'
 export SENTRY_MICRO_DSN='https://<key>@o<org>.ingest.<region>.sentry.io/<project>'
 export SENTRY_MICRO_WIFI_SSID='...'
 export SENTRY_MICRO_WIFI_PASSWORD='...'
-export SENTRY_AUTH_TOKEN='...'          # or skip this and run 'sentry-cli login' instead
+export SENTRY_AUTH_TOKEN='...'          # or skip this and run 'sentry auth login' instead
 EOF
 ```
 
@@ -78,7 +78,7 @@ scripts/release.sh -e esp32dev -r 'my-firmware@0.1.0'     # build, stamp, upload
 ```
 
 Needs `SENTRY_AUTH_TOKEN` (an **organization** auth token, scope `org:ci`) — set directly,
-in the secrets file above, or via `sentry-cli login`. Org and project are read out of the
+in the secrets file above, or via `sentry auth login`. Org and project are read out of the
 DSN. `release.sh` checks all of this upfront and refuses to build rather than produce a
 firmware carrying a placeholder DSN. Then build, upload, and flash a build with the
 deliberate crash enabled, all as one command:
